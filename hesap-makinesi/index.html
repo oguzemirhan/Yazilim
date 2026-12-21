@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hesap Makinesi</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #1e1f24; font-family: system-ui, -apple-system, sans-serif;
+  }
+  .calc {
+    width: 320px; background: #2b2d33; border-radius: 20px; padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .display {
+    background: #1a1b1f; color: #fff; border-radius: 12px; padding: 16px;
+    margin-bottom: 16px; text-align: right; min-height: 90px;
+    display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+  }
+  .expr { color: #8a8d96; font-size: 16px; min-height: 20px; word-break: break-all; }
+  .result { font-size: 36px; font-weight: 600; word-break: break-all; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  button {
+    height: 62px; border: none; border-radius: 14px; font-size: 22px; cursor: pointer;
+    background: #3a3d45; color: #fff; transition: filter .1s, transform .05s;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: scale(.96); }
+  .op { background: #f5a623; }
+  .fn { background: #5a5e69; }
+  .eq { background: #4caf50; }
+  .zero { grid-column: span 2; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="result" id="result">0</div>
+  </div>
+  <div class="keys">
+    <button class="fn" data-action="clear">C</button>
+    <button class="fn" data-action="back">⌫</button>
+    <button class="fn" data-value="%">%</button>
+    <button class="op" data-value="/">÷</button>
+
+    <button data-value="7">7</button>
+    <button data-value="8">8</button>
+    <button data-value="9">9</button>
+    <button class="op" data-value="*">×</button>
+
+    <button data-value="4">4</button>
+    <button data-value="5">5</button>
+    <button data-value="6">6</button>
+    <button class="op" data-value="-">−</button>
+
+    <button data-value="1">1</button>
+    <button data-value="2">2</button>
+    <button data-value="3">3</button>
+    <button class="op" data-value="+">+</button>
+
+    <button class="zero" data-value="0">0</button>
+    <button data-value=".">,</button>
+    <button class="eq" data-action="equals">=</button>
+  </div>
+</div>
+
+<script>
+  const exprEl = document.getElementById('expr');
+  const resultEl = document.getElementById('result');
+  let expr = '';
+  const ops = '+-*/%';
+
+  const pretty = s => s.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/\./g, ',');
+
+  function render(result) {
+    exprEl.textContent = pretty(expr);
+    resultEl.textContent = result !== undefined ? result : (pretty(expr) || '0');
+  }
+
+  // Güvenli hesaplama: yalnızca sayı ve operatörlere izin verilir
+  function evaluate(s) {
+    if (!/^[0-9+\-*/%.() ]+$/.test(s)) throw new Error('Geçersiz');
+    s = s.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+    const v = Function('"use strict";return (' + s + ')')();
+    if (!isFinite(v)) throw new Error('Tanımsız');
+    return parseFloat(v.toPrecision(12));
+  }
+
+  function input(v) {
+    const last = expr.slice(-1);
+    if (ops.includes(v) && v !== '%') {
+      if (expr === '' && v !== '-') return;
+      if (ops.includes(last) && last !== '%') expr = expr.slice(0, -1);
+    }
+    if (v === '%' && (expr === '' || ops.includes(last))) return;
+    if (v === '.') {
+      const lastNum = expr.split(/[+\-*/%]/).pop();
+      if (lastNum.includes('.')) return;
+      if (lastNum === '') v = '0.';
+    }
+    expr += v;
+    render();
+  }
+
+  function equals() {
+    if (!expr) return;
+    try {
+      const v = evaluate(expr);
+      exprEl.textContent = pretty(expr) + ' =';
+      expr = String(v);
+      resultEl.textContent = pretty(expr);
+    } catch (e) {
+      resultEl.textContent = 'Hata';
+      expr = '';
+    }
+  }
+
+  document.querySelector('.keys').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.value !== undefined) input(b.dataset.value);
+    else if (b.dataset.action === 'clear') { expr = ''; render(); }
+    else if (b.dataset.action === 'back') { expr = expr.slice(0, -1); render(); }
+    else if (b.dataset.action === 'equals') equals();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (/^[0-9+\-*/%.]$/.test(e.key)) input(e.key);
+    else if (e.key === ',') input('.');
+    else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); equals(); }
+    else if (e.key === 'Backspace') { expr = expr.slice(0, -1); render(); }
+    else if (e.key === 'Escape') { expr = ''; render(); }
+  });
+</script>
+</body>
+</html>
